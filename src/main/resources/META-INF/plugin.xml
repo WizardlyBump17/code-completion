@@ -1,0 +1,29 @@
+<idea-plugin>
+    <id>com.wizardlybump17.code-completion</id>
+    <name>Code Completion</name>
+    <vendor>wizardlybump17</vendor>
+
+    <description><![CDATA[
+        Provides OpenAI-compatible code completion with automatic and manual triggers.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="com.wizardlybump17.codecompletion.CompletionStartupActivity"/>
+        <applicationConfigurable
+                parentId="tools"
+                instance="com.wizardlybump17.codecompletion.CodeCompletionConfigurable"
+                id="CodeCompletion.Settings"
+                displayName="Code Completion"/>
+    </extensions>
+
+    <actions>
+        <action id="CodeCompletion.Trigger"
+                class="com.wizardlybump17.codecompletion.ManualCompletionAction"
+                text="Trigger Code Completion"
+                description="Send the current code to the configured endpoint and insert the completion">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

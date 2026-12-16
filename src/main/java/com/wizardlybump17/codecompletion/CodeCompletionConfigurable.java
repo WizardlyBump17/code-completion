@@ -1,0 +1,112 @@
+package com.wizardlybump17.codecompletion;
+
+import com.intellij.openapi.options.Configurable;
+import com.intellij.ui.components.JBCheckBox;
+import com.intellij.ui.components.JBLabel;
+import com.intellij.ui.components.JBScrollPane;
+import com.intellij.ui.components.JBTextArea;
+import com.intellij.ui.components.JBTextField;
+import com.intellij.util.ui.FormBuilder;
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.Nullable;
+
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+
+public final class CodeCompletionConfigurable implements Configurable {
+
+    private final CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
+
+    private JBTextField endpointField;
+    private JBTextField modelField;
+    private JBTextField prefixLinesField;
+    private JBTextField suffixLinesField;
+    private JBTextField maxOutputTokensField;
+    private JBTextField autoCompleteDelayField;
+    private JBCheckBox autoCompleteCheckbox;
+    private JBTextArea promptTemplateArea;
+
+    @Override
+    public @Nls String getDisplayName() {
+        return "Code Completion";
+    }
+
+    @Override
+    public @Nullable JComponent createComponent() {
+        endpointField = new JBTextField();
+        modelField = new JBTextField();
+        prefixLinesField = new JBTextField();
+        suffixLinesField = new JBTextField();
+        maxOutputTokensField = new JBTextField();
+        autoCompleteDelayField = new JBTextField();
+        autoCompleteCheckbox = new JBCheckBox("Enable auto completion");
+        promptTemplateArea = new JBTextArea(8, 40);
+
+        JPanel panel = FormBuilder.createFormBuilder()
+                .addLabeledComponent(new JBLabel("Endpoint:"), endpointField)
+                .addLabeledComponent(new JBLabel("Model:"), modelField)
+                .addLabeledComponent(new JBLabel("Prefix lines:"), prefixLinesField)
+                .addLabeledComponent(new JBLabel("Suffix lines:"), suffixLinesField)
+                .addLabeledComponent(new JBLabel("Max output tokens:"), maxOutputTokensField)
+                .addLabeledComponent(new JBLabel("Auto completion delay (ms):"), autoCompleteDelayField)
+                .addComponent(autoCompleteCheckbox)
+                .addLabeledComponent(new JBLabel("Prompt template:"), new JBScrollPane(promptTemplateArea))
+                .addComponent(new JBLabel("To change the manual completion shortcut, open Settings | Keymap and search for \"Trigger Code Completion\"."))
+                .getPanel();
+
+        reset();
+        return panel;
+    }
+
+    @Override
+    public boolean isModified() {
+        return !endpointField.getText().trim().equals(settings.getEndpoint())
+                || !modelField.getText().trim().equals(settings.getModel())
+                || parseInt(prefixLinesField.getText(), settings.getPrefixLines()) != settings.getPrefixLines()
+                || parseInt(suffixLinesField.getText(), settings.getSuffixLines()) != settings.getSuffixLines()
+                || parseInt(maxOutputTokensField.getText(), settings.getMaxOutputTokens()) != settings.getMaxOutputTokens()
+                || parseLong(autoCompleteDelayField.getText(), settings.getAutoCompleteDelayMillis()) != settings.getAutoCompleteDelayMillis()
+                || autoCompleteCheckbox.isSelected() != settings.isAutoCompleteEnabled()
+                || !promptTemplateArea.getText().equals(settings.getPromptTemplate());
+    }
+
+    @Override
+    public void apply() {
+        settings.setEndpoint(endpointField.getText().trim());
+        settings.setModel(modelField.getText().trim());
+        settings.setPrefixLines(parseInt(prefixLinesField.getText(), settings.getPrefixLines()));
+        settings.setSuffixLines(parseInt(suffixLinesField.getText(), settings.getSuffixLines()));
+        settings.setMaxOutputTokens(parseInt(maxOutputTokensField.getText(), settings.getMaxOutputTokens()));
+        settings.setAutoCompleteDelayMillis(parseLong(autoCompleteDelayField.getText(), settings.getAutoCompleteDelayMillis()));
+        settings.setAutoCompleteEnabled(autoCompleteCheckbox.isSelected());
+        settings.setPromptTemplate(promptTemplateArea.getText());
+    }
+
+    @Override
+    public void reset() {
+        endpointField.setText(settings.getEndpoint());
+        modelField.setText(settings.getModel());
+        prefixLinesField.setText(String.valueOf(settings.getPrefixLines()));
+        suffixLinesField.setText(String.valueOf(settings.getSuffixLines()));
+        maxOutputTokensField.setText(String.valueOf(settings.getMaxOutputTokens()));
+        autoCompleteDelayField.setText(String.valueOf(settings.getAutoCompleteDelayMillis()));
+        autoCompleteCheckbox.setSelected(settings.isAutoCompleteEnabled());
+        promptTemplateArea.setText(settings.getPromptTemplate());
+    }
+
+    private static int parseInt(String value, int fallback) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static long parseLong(String value, long fallback) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+}
