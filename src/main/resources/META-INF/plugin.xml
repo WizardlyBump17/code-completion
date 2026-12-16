@@ -4,7 +4,9 @@
     <vendor>wizardlybump17</vendor>
 
     <description><![CDATA[
-        Provides OpenAI-compatible code completion with automatic and manual triggers.
+        Provides OpenAI-compatible code completion shown as an inline suggestion that is only
+        written to the file once accepted. Automatic and manual triggers are supported, and the
+        available choices can be cycled while the suggestion is displayed.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -16,25 +18,38 @@
                 instance="com.wizardlybump17.codecompletion.settings.CodeCompletionConfigurable"
                 id="CodeCompletion.Settings"
                 displayName="Code Completion"/>
+        <actionPromoter implementation="com.wizardlybump17.codecompletion.actions.CompletionActionPromoter"/>
     </extensions>
 
     <actions>
         <action id="CodeCompletion.Trigger"
                 class="com.wizardlybump17.codecompletion.actions.ManualCompletionAction"
                 text="Trigger Code Completion"
-                description="Send the current code to the configured endpoint and insert the completion">
+                description="Send the current code to the configured endpoint and show the completion as a suggestion">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action id="CodeCompletion.Accept"
+                class="com.wizardlybump17.codecompletion.actions.AcceptCompletionAction"
+                text="Accept Code Completion"
+                description="Write the suggested completion into the file">
+            <keyboard-shortcut keymap="$default" first-keystroke="TAB"/>
+        </action>
+        <action id="CodeCompletion.Dismiss"
+                class="com.wizardlybump17.codecompletion.actions.DismissCompletionAction"
+                text="Dismiss Code Completion"
+                description="Hide the suggested completion">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
         </action>
         <action id="CodeCompletion.Next"
                 class="com.wizardlybump17.codecompletion.actions.NextCompletionChoiceAction"
                 text="Next Completion Choice"
-                description="Replace the current completion with the next available choice">
+                description="Replace the suggested completion with the next available choice">
             <keyboard-shortcut keymap="$default" first-keystroke="ctrl OPEN_BRACKET"/>
         </action>
         <action id="CodeCompletion.Previous"
                 class="com.wizardlybump17.codecompletion.actions.PreviousCompletionChoiceAction"
                 text="Previous Completion Choice"
-                description="Replace the current completion with the previous available choice">
+                description="Replace the suggested completion with the previous available choice">
             <keyboard-shortcut keymap="$default" first-keystroke="ctrl CLOSE_BRACKET"/>
         </action>
     </actions>

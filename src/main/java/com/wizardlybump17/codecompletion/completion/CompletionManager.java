@@ -7,6 +7,10 @@ import com.intellij.openapi.components.Service;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
+import com.intellij.openapi.editor.Inlay;
+import com.intellij.openapi.editor.InlayModel;
+import com.intellij.openapi.editor.event.CaretEvent;
+import com.intellij.openapi.editor.event.CaretListener;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.event.EditorFactoryEvent;
@@ -23,23 +27,10 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service(Service.Level.APP)
 public final class CompletionManager implements Disposable {
-
-    private static final class CompletionSession {
-        private final List<String> choices;
-        private final int offset;
-        private int index;
-        private int length;
-
-        private CompletionSession(List<String> choices, int index, int offset, int length) {
-            this.choices = choices;
-            this.index = index;
-            this.offset = offset;
-            this.length = length;
-        }
-    }
 
     private final AtomicBoolean started = new AtomicBoolean(false);
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -49,7 +40,10 @@ public final class CompletionManager implements Disposable {
     });
     private final Map<Document, Editor> editorsByDocument = new ConcurrentHashMap<>();
     private final Map<Document, ScheduledFuture<?>> pendingByDocument = new ConcurrentHashMap<>();
-    private final Map<Document, CompletionSession> sessions = new ConcurrentHashMap<>();
+    private final Map<Document, Suggestion> suggestions = new ConcurrentHashMap<>();
+    private final Map<Document, Inlay<?>> inlays = new ConcurrentHashMap<>();
+    private final Map<Document, Inlay<?>> spacers = new ConcurrentHashMap<>();
+    private final Map<Document, AtomicLong> requestIds = new ConcurrentHashMap<>();
     private final Set<Document> selfEditing = ConcurrentHashMap.newKeySet();
 
     public static CompletionManager getInstance() {
@@ -70,11 +64,7 @@ public final class CompletionManager implements Disposable {
 
             @Override
             public void editorReleased(@NotNull EditorFactoryEvent event) {
-                Document document = event.getEditor().getDocument();
-                editorsByDocument.remove(document);
-                cancelPending(document);
-                sessions.remove(document);
-                selfEditing.remove(document);
+                forget(event.getEditor().getDocument());
             }
         }, this);
 
@@ -84,6 +74,13 @@ public final class CompletionManager implements Disposable {
                 onDocumentChanged(event.getDocument());
             }
         }, this);
+
+        EditorFactory.getInstance().getEventMulticaster().addCaretListener(new CaretListener() {
+            @Override
+            public void caretPositionChanged(@NotNull CaretEvent event) {
+                onCaretMoved(event.getEditor());
+            }
+        }, this);
     }
 
     private void onDocumentChanged(Document document) {
@@ -91,7 +88,7 @@ public final class CompletionManager implements Disposable {
             return;
         }
 
-        sessions.remove(document);
+        clearSuggestion(document);
 
         CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
         if (!settings.isAutoCompleteEnabled()) {
@@ -99,7 +96,7 @@ public final class CompletionManager implements Disposable {
         }
 
         Editor editor = editorsByDocument.get(document);
-        if (editor == null) {
+        if (editor == null || editor.isDisposed()) {
             return;
         }
 
@@ -114,18 +111,38 @@ public final class CompletionManager implements Disposable {
         pendingByDocument.put(document, future);
     }
 
+    private void onCaretMoved(Editor editor) {
+        if (editor.isDisposed()) {
+            return;
+        }
+
+        Document document = editor.getDocument();
+        Suggestion suggestion = suggestions.get(document);
+        if (suggestion == null) {
+            return;
+        }
+
+        if (editor.getCaretModel().getPrimaryCaret().getOffset() != suggestion.getOffset()) {
+            clearSuggestion(document);
+        }
+    }
+
     public void triggerManual(Editor editor) {
         if (!editor.isDisposed()) {
             dispatch(editor);
         }
     }
 
+    public boolean hasSuggestion(Editor editor) {
+        return !editor.isDisposed() && suggestions.containsKey(editor.getDocument());
+    }
+
     public boolean hasAlternatives(Editor editor) {
         if (editor.isDisposed()) {
             return false;
         }
-        CompletionSession session = sessions.get(editor.getDocument());
-        return session != null && session.choices.size() > 1;
+        Suggestion suggestion = suggestions.get(editor.getDocument());
+        return suggestion != null && suggestion.hasAlternatives();
     }
 
     public void cycle(Editor editor, int delta) {
@@ -134,64 +151,126 @@ public final class CompletionManager implements Disposable {
         }
 
         Document document = editor.getDocument();
-        CompletionSession session = sessions.get(document);
-        if (session == null || session.choices.size() < 2) {
+        Suggestion suggestion = suggestions.get(document);
+        if (suggestion == null || !suggestion.hasAlternatives()) {
             return;
         }
 
-        int index = Math.floorMod(session.index + delta, session.choices.size());
-        String text = session.choices.get(index);
-        int offset = session.offset;
-        int length = session.length;
-        if (offset < 0 || offset + length > document.getTextLength()) {
-            sessions.remove(document);
+        suggestion.cycle(delta);
+        render(editor, suggestion);
+    }
+
+    public void accept(Editor editor) {
+        if (editor.isDisposed()) {
             return;
         }
+
+        Document document = editor.getDocument();
+        Suggestion suggestion = suggestions.remove(document);
+        if (suggestion == null) {
+            return;
+        }
+        disposeInlay(inlays, document);
+        disposeInlay(spacers, document);
 
         selfEditing.add(document);
         try {
             WriteCommandAction.runWriteCommandAction(editor.getProject(), () -> {
-                document.replaceString(offset, offset + length, text);
-                editor.getCaretModel().getPrimaryCaret().moveToOffset(offset + text.length());
+                document.insertString(suggestion.getOffset(), suggestion.getText());
+                editor.getCaretModel().getPrimaryCaret().moveToOffset(suggestion.getOffset() + suggestion.getText().length());
             });
         } finally {
             selfEditing.remove(document);
         }
+    }
 
-        session.index = index;
-        session.length = text.length();
+    public void dismiss(Editor editor) {
+        if (!editor.isDisposed()) {
+            clearSuggestion(editor.getDocument());
+        }
     }
 
     private void dispatch(Editor editor) {
+        ApplicationManager.getApplication().invokeLater(() -> {
+            if (!editor.isDisposed()) {
+                startRequest(editor);
+            }
+        });
+    }
+
+    private void startRequest(Editor editor) {
+        Document document = editor.getDocument();
+        int offset = editor.getCaretModel().getPrimaryCaret().getOffset();
+        long requestId = nextRequestId(document);
+
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             List<String> choices = CompletionService.getInstance().fetchCompletions(editor);
             if (choices.isEmpty()) {
                 return;
             }
             ApplicationManager.getApplication().invokeLater(() -> {
-                if (!editor.isDisposed()) {
-                    insert(editor, choices, 0);
+                if (!editor.isDisposed() && isCurrentRequest(document, requestId)) {
+                    showSuggestion(editor, choices, offset);
                 }
             });
         });
     }
 
-    private void insert(Editor editor, List<String> choices, int index) {
+    private void showSuggestion(Editor editor, List<String> choices, int offset) {
         Document document = editor.getDocument();
-        int offset = Math.min(editor.getCaretModel().getPrimaryCaret().getOffset(), document.getTextLength());
-        String text = choices.get(index);
-
-        selfEditing.add(document);
-        try {
-            WriteCommandAction.runWriteCommandAction(editor.getProject(), () -> {
-                document.insertString(offset, text);
-                editor.getCaretModel().getPrimaryCaret().moveToOffset(offset + text.length());
-            });
-        } finally {
-            selfEditing.remove(document);
+        if (offset < 0 || offset > document.getTextLength()) {
+            return;
         }
 
-        sessions.put(document, new CompletionSession(choices, index, offset, text.length()));
+        clearSuggestion(document);
+        Suggestion suggestion = new Suggestion(choices, offset);
+        suggestions.put(document, suggestion);
+        render(editor, suggestion);
+    }
+
+    private void render(Editor editor, Suggestion suggestion) {
+        Document document = editor.getDocument();
+        disposeInlay(inlays, document);
+        disposeInlay(spacers, document);
+
+        InlayModel inlayModel = editor.getInlayModel();
+        Inlay<?> inline = inlayModel.addInlineElement(suggestion.getOffset(), true, new SuggestionRenderer(suggestion));
+        if (inline != null) {
+            inlays.put(document, inline);
+        }
+
+        int lineCount = suggestion.getLineCount();
+        if (lineCount > 1) {
+            Inlay<?> spacer = inlayModel.addBlockElement(suggestion.getOffset(), true, false, 0,
+                    new SuggestionSpacer((lineCount - 1) * editor.getLineHeight()));
+            if (spacer != null) {
+                spacers.put(document, spacer);
+            }
+        }
+
+        editor.getContentComponent().repaint();
+    }
+
+    private void clearSuggestion(Document document) {
+        suggestions.remove(document);
+        disposeInlay(inlays, document);
+        disposeInlay(spacers, document);
+    }
+
+    private static void disposeInlay(Map<Document, Inlay<?>> inlays, Document document) {
+        Inlay<?> inlay = inlays.remove(document);
+        if (inlay != null) {
+            inlay.dispose();
+        }
+    }
+
+    private long nextRequestId(Document document) {
+        return requestIds.computeIfAbsent(document, key -> new AtomicLong()).incrementAndGet();
+    }
+
+    private boolean isCurrentRequest(Document document, long requestId) {
+        AtomicLong current = requestIds.get(document);
+        return current != null && current.get() == requestId;
     }
 
     private void cancelPending(Document document) {
@@ -201,6 +280,14 @@ public final class CompletionManager implements Disposable {
         }
     }
 
+    private void forget(Document document) {
+        editorsByDocument.remove(document);
+        cancelPending(document);
+        clearSuggestion(document);
+        requestIds.remove(document);
+        selfEditing.remove(document);
+    }
+
     @Override
     public void dispose() {
         for (ScheduledFuture<?> future : pendingByDocument.values()) {
@@ -208,7 +295,16 @@ public final class CompletionManager implements Disposable {
         }
         pendingByDocument.clear();
         editorsByDocument.clear();
-        sessions.clear();
+        suggestions.clear();
+        for (Inlay<?> inlay : inlays.values()) {
+            inlay.dispose();
+        }
+        inlays.clear();
+        for (Inlay<?> inlay : spacers.values()) {
+            inlay.dispose();
+        }
+        spacers.clear();
+        requestIds.clear();
         selfEditing.clear();
         scheduler.shutdownNow();
     }
