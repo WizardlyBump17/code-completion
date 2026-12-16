@@ -1,5 +1,6 @@
 package com.wizardlybump17.codecompletion.settings;
 
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
@@ -14,6 +15,8 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 public final class CodeCompletionConfigurable implements Configurable {
+
+    private static final Logger LOGGER = Logger.getInstance("Code Completion");
 
     private final CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
 
@@ -104,6 +107,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
+            LOGGER.warn("Invalid integer setting value: " + value, e);
             return fallback;
         }
     }
@@ -112,6 +116,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         try {
             return Long.parseLong(value.trim());
         } catch (NumberFormatException e) {
+            LOGGER.warn("Invalid long setting value: " + value, e);
             return fallback;
         }
     }

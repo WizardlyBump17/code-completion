@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.components.Service;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.wizardlybump17.codecompletion.settings.CodeCompletionSettings;
@@ -24,6 +25,8 @@ import java.util.concurrent.Callable;
 
 @Service(Service.Level.APP)
 public final class CompletionService {
+
+    private static final Logger LOGGER = Logger.getInstance("Code Completion");
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(30))
@@ -46,6 +49,7 @@ public final class CompletionService {
             Callable<String> promptTask = () -> buildPrompt(editor, settings);
             prompt = ReadAction.nonBlocking(promptTask).executeSynchronously();
         } catch (Exception e) {
+            LOGGER.warn("Failed to build completion prompt", e);
             return List.of();
         }
 
@@ -81,6 +85,7 @@ public final class CompletionService {
             }
             return extractChoices(response.body());
         } catch (Exception e) {
+            LOGGER.warn("Failed to fetch completions from " + endpoint, e);
             return List.of();
         }
     }
@@ -151,6 +156,7 @@ public final class CompletionService {
             }
             return result;
         } catch (Exception e) {
+            LOGGER.warn("Failed to parse completion response", e);
             return List.of();
         }
     }
