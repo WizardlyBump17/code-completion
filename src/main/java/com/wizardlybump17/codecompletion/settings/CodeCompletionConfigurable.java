@@ -1,4 +1,4 @@
-package com.wizardlybump17.codecompletion;
+package com.wizardlybump17.codecompletion.settings;
 
 import com.intellij.openapi.options.Configurable;
 import com.intellij.ui.components.JBCheckBox;

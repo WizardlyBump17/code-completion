@@ -1,4 +1,4 @@
-package com.wizardlybump17.codecompletion;
+package com.wizardlybump17.codecompletion.completion;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -10,6 +10,7 @@ import com.intellij.openapi.components.Service;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.wizardlybump17.codecompletion.settings.CodeCompletionSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

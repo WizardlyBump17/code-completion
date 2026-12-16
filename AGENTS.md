@@ -32,12 +32,12 @@ An IntelliJ IDEA plugin providing LLM-based code completion backed by any OpenAI
 | `README.md` | Short readme describing the plugin as OpenAI-compatible code completion for IntelliJ IDEs. |
 | `UNLICENSE` | Public-domain dedication for the project's code. |
 | `src/main/resources/META-INF/plugin.xml` | Plugin descriptor: registers the startup activity, the settings configurable, and the manual completion action under `EditorPopupMenu`. |
-| `src/main/java/com/wizardlybump17/codecompletion/CompletionManager.java` | Application-level service that listens to document/editor changes, schedules debounced auto-completion requests, and inserts results. |
-| `src/main/java/com/wizardlybump17/codecompletion/CompletionService.java` | Builds prompts from the surrounding code, calls an OpenAI-compatible chat completions endpoint over HTTP, and inserts the response at the caret. |
-| `src/main/java/com/wizardlybump17/codecompletion/CompletionStartupActivity.java` | Dumb-aware startup activity that starts the `CompletionManager` when a project opens. |
-| `src/main/java/com/wizardlybump17/codecompletion/ManualCompletionAction.java` | Action triggering manual completion in the active editor; enabled only when an editor is available. |
-| `src/main/java/com/wizardlybump17/codecompletion/CodeCompletionSettings.java` | Persistent application service holding plugin settings (endpoint, model, prompt template, autocomplete options) in `code-completion.xml`. |
-| `src/main/java/com/wizardlybump17/codecompletion/CodeCompletionConfigurable.java` | "Code Completion" settings panel exposing editable fields bound to `CodeCompletionSettings`. |
+| `src/main/java/com/wizardlybump17/codecompletion/completion/CompletionManager.java` | Application-level service that listens to document/editor changes, schedules debounced auto-completion requests, and inserts results. |
+| `src/main/java/com/wizardlybump17/codecompletion/completion/CompletionService.java` | Builds prompts from the surrounding code, calls an OpenAI-compatible chat completions endpoint over HTTP, and inserts the response at the caret. |
+| `src/main/java/com/wizardlybump17/codecompletion/actions/CompletionStartupActivity.java` | Dumb-aware startup activity that starts the `CompletionManager` when a project opens. |
+| `src/main/java/com/wizardlybump17/codecompletion/actions/ManualCompletionAction.java` | Action triggering manual completion in the active editor; enabled only when an editor is available. |
+| `src/main/java/com/wizardlybump17/codecompletion/settings/CodeCompletionSettings.java` | Persistent application service holding plugin settings (endpoint, model, prompt template, autocomplete options) in `code-completion.xml`. |
+| `src/main/java/com/wizardlybump17/codecompletion/settings/CodeCompletionConfigurable.java` | "Code Completion" settings panel exposing editable fields bound to `CodeCompletionSettings`. |
 
 ## Keeping this file current
 

@@ -1,9 +1,10 @@
-package com.wizardlybump17.codecompletion;
+package com.wizardlybump17.codecompletion.actions;
 
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.editor.Editor;
+import com.wizardlybump17.codecompletion.completion.CompletionManager;
 import org.jetbrains.annotations.NotNull;
 
 public final class ManualCompletionAction extends AnAction {

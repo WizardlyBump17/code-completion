@@ -10,17 +10,17 @@
     <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <postStartupActivity implementation="com.wizardlybump17.codecompletion.CompletionStartupActivity"/>
+        <postStartupActivity implementation="com.wizardlybump17.codecompletion.actions.CompletionStartupActivity"/>
         <applicationConfigurable
                 parentId="tools"
-                instance="com.wizardlybump17.codecompletion.CodeCompletionConfigurable"
+                instance="com.wizardlybump17.codecompletion.settings.CodeCompletionConfigurable"
                 id="CodeCompletion.Settings"
                 displayName="Code Completion"/>
     </extensions>
 
     <actions>
         <action id="CodeCompletion.Trigger"
-                class="com.wizardlybump17.codecompletion.ManualCompletionAction"
+                class="com.wizardlybump17.codecompletion.actions.ManualCompletionAction"
                 text="Trigger Code Completion"
                 description="Send the current code to the configured endpoint and insert the completion">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>

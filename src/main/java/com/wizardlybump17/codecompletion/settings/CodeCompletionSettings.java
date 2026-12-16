@@ -1,4 +1,4 @@
-package com.wizardlybump17.codecompletion;
+package com.wizardlybump17.codecompletion.settings;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.BaseState;

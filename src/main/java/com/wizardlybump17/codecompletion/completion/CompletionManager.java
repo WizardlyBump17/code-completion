@@ -1,4 +1,4 @@
-package com.wizardlybump17.codecompletion;
+package com.wizardlybump17.codecompletion.completion;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
@@ -10,6 +10,7 @@ import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.event.EditorFactoryEvent;
 import com.intellij.openapi.editor.event.EditorFactoryListener;
+import com.wizardlybump17.codecompletion.settings.CodeCompletionSettings;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
