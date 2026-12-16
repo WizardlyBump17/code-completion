@@ -50,12 +50,7 @@ public final class CompletionService {
             body.addProperty("model", settings.getModel());
             body.addProperty("max_tokens", settings.getMaxOutputTokens());
 
-            JsonArray messages = new JsonArray();
-            JsonObject message = new JsonObject();
-            message.addProperty("role", "user");
-            message.addProperty("content", prompt);
-            messages.add(message);
-            body.add("messages", messages);
+            body.addProperty("prompt", prompt);
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint.trim()))
@@ -145,12 +140,7 @@ public final class CompletionService {
             if (choices == null || choices.isEmpty()) {
                 return null;
             }
-            JsonObject choice = choices.get(0).getAsJsonObject();
-            JsonObject message = choice.getAsJsonObject("message");
-            if (message == null || !message.has("content")) {
-                return null;
-            }
-            return message.get("content").getAsString();
+            return choices.get(0).getAsJsonObject().get("text").getAsString();
         } catch (Exception e) {
             return null;
         }

@@ -13,27 +13,19 @@ import org.jetbrains.annotations.Nullable;
 @Service(Service.Level.APP)
 public final class CodeCompletionSettings implements PersistentStateComponent<CodeCompletionSettings.State> {
 
-    public static final String DEFAULT_PROMPT_TEMPLATE = """
-            Complete the following code. Respond with only the completion, no explanation.
-
-            Prefix:
-            ```
-            {prefix}
-            ```
-
-            Suffix:
-            ```
-            {suffix}
-            ```
-
-            Completion:""";
+    public static final String DEFAULT_ENDPOINT = "http://localhost:8000/v1/completions";
+    public static final String DEFAULT_MODEL = "OpenVINO/Qwen2.5-Coder-14B-Instruct-int4-ov";
+    public static final int DEFAULT_PREFIX_LINES = 100;
+    public static final int DEFAULT_SUFFIX_LINES = 100;
+    public static final int DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+    public static final String DEFAULT_PROMPT_TEMPLATE = "<|fim_prefix|>{prefix}<|fim_suffix|>{suffix}<|fim_middle|>";
 
     public static class State extends BaseState {
-        public String endpoint = "";
-        public String model = "gpt-4o-mini";
-        public int prefixLines = 50;
-        public int suffixLines = 0;
-        public int maxOutputTokens = 256;
+        public String endpoint = DEFAULT_ENDPOINT;
+        public String model = DEFAULT_MODEL;
+        public int prefixLines = DEFAULT_PREFIX_LINES;
+        public int suffixLines = DEFAULT_SUFFIX_LINES;
+        public int maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS;
         public String promptTemplate = DEFAULT_PROMPT_TEMPLATE;
         public boolean autoCompleteEnabled = true;
         public long autoCompleteDelayMillis = 500;
