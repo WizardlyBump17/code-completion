@@ -58,7 +58,7 @@ public final class CompletionService {
             body.add("messages", messages);
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(completionsUrl(endpoint)))
+                    .uri(URI.create(endpoint.trim()))
                     .header("Content-Type", "application/json")
                     .timeout(Duration.ofSeconds(60))
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
@@ -135,17 +135,6 @@ public final class CompletionService {
         }
         result.add(text.substring(start));
         return result;
-    }
-
-    private static String completionsUrl(String endpoint) {
-        String trimmed = endpoint.trim();
-        while (trimmed.endsWith("/")) {
-            trimmed = trimmed.substring(0, trimmed.length() - 1);
-        }
-        if (trimmed.endsWith("/chat/completions")) {
-            return trimmed;
-        }
-        return trimmed + "/chat/completions";
     }
 
     @Nullable
