@@ -1,13 +1,12 @@
 package com.wizardlybump17.codecompletion.completion;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.components.Service;
-import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.wizardlybump17.codecompletion.settings.CodeCompletionSettings;
@@ -34,23 +33,40 @@ public final class CompletionService {
         return ApplicationManager.getApplication().getService(CompletionService.class);
     }
 
-    @Nullable
-    public String fetchCompletion(@NotNull Editor editor) {
+    @NotNull
+    public List<String> fetchCompletions(@NotNull Editor editor) {
         CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
         String endpoint = settings.getEndpoint();
         if (endpoint.isBlank()) {
-            return null;
+            return List.of();
         }
 
+        String prompt;
         try {
             Callable<String> promptTask = () -> buildPrompt(editor, settings);
-            String prompt = ReadAction.nonBlocking(promptTask).executeSynchronously();
+            prompt = ReadAction.nonBlocking(promptTask).executeSynchronously();
+        } catch (Exception e) {
+            return List.of();
+        }
 
+        int count = Math.max(1, settings.getChoiceCount());
+        List<String> choices = post(endpoint, settings, prompt, count);
+        if (choices.isEmpty() && count > 1) {
+            choices = post(endpoint, settings, prompt, 1);
+        }
+        return choices;
+    }
+
+    @NotNull
+    private List<String> post(String endpoint, CodeCompletionSettings settings, String prompt, int count) {
+        try {
             JsonObject body = new JsonObject();
             body.addProperty("model", settings.getModel());
             body.addProperty("max_tokens", settings.getMaxOutputTokens());
-
             body.addProperty("prompt", prompt);
+            if (count > 1) {
+                body.addProperty("n", count);
+            }
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint.trim()))
@@ -61,27 +77,12 @@ public final class CompletionService {
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                return null;
+                return List.of();
             }
-            return extractContent(response.body());
+            return extractChoices(response.body());
         } catch (Exception e) {
-            return null;
+            return List.of();
         }
-    }
-
-    public void insertAtCaret(@NotNull Editor editor, @NotNull String text) {
-        ApplicationManager.getApplication().invokeLater(() -> {
-            if (editor.isDisposed()) {
-                return;
-            }
-            WriteCommandAction.runWriteCommandAction(editor.getProject(), () -> {
-                Document document = editor.getDocument();
-                Caret caret = editor.getCaretModel().getPrimaryCaret();
-                int offset = Math.min(caret.getOffset(), document.getTextLength());
-                document.insertString(offset, text);
-                caret.moveToOffset(offset + text.length());
-            });
-        });
     }
 
     @Nullable
@@ -132,17 +133,25 @@ public final class CompletionService {
         return result;
     }
 
-    @Nullable
-    private static String extractContent(String responseBody) {
+    @NotNull
+    private static List<String> extractChoices(String responseBody) {
         try {
             JsonObject root = JsonParser.parseString(responseBody).getAsJsonObject();
             JsonArray choices = root.getAsJsonArray("choices");
             if (choices == null || choices.isEmpty()) {
-                return null;
+                return List.of();
             }
-            return choices.get(0).getAsJsonObject().get("text").getAsString();
+
+            List<String> result = new ArrayList<>(choices.size());
+            for (JsonElement element : choices) {
+                JsonElement text = element.getAsJsonObject().get("text");
+                if (text != null && !text.isJsonNull()) {
+                    result.add(text.getAsString());
+                }
+            }
+            return result;
         } catch (Exception e) {
-            return null;
+            return List.of();
         }
     }
 }

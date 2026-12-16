@@ -22,6 +22,7 @@ public final class CodeCompletionConfigurable implements Configurable {
     private JBTextField prefixLinesField;
     private JBTextField suffixLinesField;
     private JBTextField maxOutputTokensField;
+    private JBTextField choiceCountField;
     private JBTextField autoCompleteDelayField;
     private JBCheckBox autoCompleteCheckbox;
     private JBTextArea promptTemplateArea;
@@ -38,6 +39,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         prefixLinesField = new JBTextField();
         suffixLinesField = new JBTextField();
         maxOutputTokensField = new JBTextField();
+        choiceCountField = new JBTextField();
         autoCompleteDelayField = new JBTextField();
         autoCompleteCheckbox = new JBCheckBox("Enable auto completion");
         promptTemplateArea = new JBTextArea(8, 40);
@@ -48,10 +50,11 @@ public final class CodeCompletionConfigurable implements Configurable {
                 .addLabeledComponent(new JBLabel("Prefix lines:"), prefixLinesField)
                 .addLabeledComponent(new JBLabel("Suffix lines:"), suffixLinesField)
                 .addLabeledComponent(new JBLabel("Max output tokens:"), maxOutputTokensField)
+                .addLabeledComponent(new JBLabel("Completion choices:"), choiceCountField)
                 .addLabeledComponent(new JBLabel("Auto completion delay (ms):"), autoCompleteDelayField)
                 .addComponent(autoCompleteCheckbox)
                 .addLabeledComponent(new JBLabel("Prompt template:"), new JBScrollPane(promptTemplateArea))
-                .addComponent(new JBLabel("To change the manual completion shortcut, open Settings | Keymap and search for \"Trigger Code Completion\"."))
+                .addComponent(new JBLabel("To change the completion shortcuts, open Settings | Keymap and search for \"Code Completion\"."))
                 .getPanel();
 
         reset();
@@ -65,6 +68,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 || parseInt(prefixLinesField.getText(), settings.getPrefixLines()) != settings.getPrefixLines()
                 || parseInt(suffixLinesField.getText(), settings.getSuffixLines()) != settings.getSuffixLines()
                 || parseInt(maxOutputTokensField.getText(), settings.getMaxOutputTokens()) != settings.getMaxOutputTokens()
+                || parseInt(choiceCountField.getText(), settings.getChoiceCount()) != settings.getChoiceCount()
                 || parseLong(autoCompleteDelayField.getText(), settings.getAutoCompleteDelayMillis()) != settings.getAutoCompleteDelayMillis()
                 || autoCompleteCheckbox.isSelected() != settings.isAutoCompleteEnabled()
                 || !promptTemplateArea.getText().equals(settings.getPromptTemplate());
@@ -77,6 +81,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         settings.setPrefixLines(parseInt(prefixLinesField.getText(), settings.getPrefixLines()));
         settings.setSuffixLines(parseInt(suffixLinesField.getText(), settings.getSuffixLines()));
         settings.setMaxOutputTokens(parseInt(maxOutputTokensField.getText(), settings.getMaxOutputTokens()));
+        settings.setChoiceCount(Math.max(1, parseInt(choiceCountField.getText(), settings.getChoiceCount())));
         settings.setAutoCompleteDelayMillis(parseLong(autoCompleteDelayField.getText(), settings.getAutoCompleteDelayMillis()));
         settings.setAutoCompleteEnabled(autoCompleteCheckbox.isSelected());
         settings.setPromptTemplate(promptTemplateArea.getText());
@@ -89,6 +94,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         prefixLinesField.setText(String.valueOf(settings.getPrefixLines()));
         suffixLinesField.setText(String.valueOf(settings.getSuffixLines()));
         maxOutputTokensField.setText(String.valueOf(settings.getMaxOutputTokens()));
+        choiceCountField.setText(String.valueOf(settings.getChoiceCount()));
         autoCompleteDelayField.setText(String.valueOf(settings.getAutoCompleteDelayMillis()));
         autoCompleteCheckbox.setSelected(settings.isAutoCompleteEnabled());
         promptTemplateArea.setText(settings.getPromptTemplate());

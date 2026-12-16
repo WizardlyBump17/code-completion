@@ -25,5 +25,17 @@
                 description="Send the current code to the configured endpoint and insert the completion">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
         </action>
+        <action id="CodeCompletion.Next"
+                class="com.wizardlybump17.codecompletion.actions.NextCompletionChoiceAction"
+                text="Next Completion Choice"
+                description="Replace the current completion with the next available choice">
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl OPEN_BRACKET"/>
+        </action>
+        <action id="CodeCompletion.Previous"
+                class="com.wizardlybump17.codecompletion.actions.PreviousCompletionChoiceAction"
+                text="Previous Completion Choice"
+                description="Replace the current completion with the previous available choice">
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl CLOSE_BRACKET"/>
+        </action>
     </actions>
 </idea-plugin>
