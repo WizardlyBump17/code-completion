@@ -43,6 +43,7 @@ public final class CompletionService {
         if (endpoint.isBlank()) {
             return List.of();
         }
+        LOGGER.info("Fetching completions from " + endpoint);
 
         String prompt;
         try {
@@ -81,6 +82,7 @@ public final class CompletionService {
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
+                LOGGER.warn("Completion endpoint returned " + response.statusCode() + ": " + response.body());
                 return List.of();
             }
             return extractChoices(response.body());
@@ -151,7 +153,10 @@ public final class CompletionService {
             for (JsonElement element : choices) {
                 JsonElement text = element.getAsJsonObject().get("text");
                 if (text != null && !text.isJsonNull()) {
-                    result.add(text.getAsString());
+                    String value = text.getAsString();
+                    if (!value.isBlank()) {
+                        result.add(value);
+                    }
                 }
             }
             return result;

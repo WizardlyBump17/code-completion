@@ -4,6 +4,7 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.components.Service;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
@@ -31,6 +32,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Service(Service.Level.APP)
 public final class CompletionManager implements Disposable {
+
+    private static final Logger LOGGER = Logger.getInstance("Code Completion");
 
     private final AtomicBoolean started = new AtomicBoolean(false);
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -202,9 +205,11 @@ public final class CompletionManager implements Disposable {
         Document document = editor.getDocument();
         int offset = editor.getCaretModel().getPrimaryCaret().getOffset();
         long requestId = nextRequestId(document);
+        LOGGER.info("Starting completion request at offset " + offset);
 
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             List<String> choices = CompletionService.getInstance().fetchCompletions(editor);
+            LOGGER.info("Completion request finished with " + choices.size() + " choices");
             if (choices.isEmpty()) {
                 return;
             }
@@ -219,6 +224,7 @@ public final class CompletionManager implements Disposable {
     private void showSuggestion(Editor editor, List<String> choices, int offset) {
         Document document = editor.getDocument();
         if (offset < 0 || offset > document.getTextLength()) {
+            LOGGER.info("Skipping suggestion: offset " + offset + " out of range (length " + document.getTextLength() + ")");
             return;
         }
 
@@ -226,6 +232,7 @@ public final class CompletionManager implements Disposable {
         Suggestion suggestion = new Suggestion(choices, offset);
         suggestions.put(document, suggestion);
         render(editor, suggestion);
+        LOGGER.info("Displayed suggestion with " + choices.size() + " choices, " + suggestion.getLineCount() + " lines");
     }
 
     private void render(Editor editor, Suggestion suggestion) {
@@ -234,9 +241,13 @@ public final class CompletionManager implements Disposable {
         disposeInlay(spacers, document);
 
         InlayModel inlayModel = editor.getInlayModel();
-        Inlay<?> inline = inlayModel.addInlineElement(suggestion.getOffset(), true, new SuggestionRenderer(suggestion));
-        if (inline != null) {
-            inlays.put(document, inline);
+        try {
+            Inlay<?> inline = inlayModel.addInlineElement(suggestion.getOffset(), true, new SuggestionRenderer(suggestion));
+            if (inline != null) {
+                inlays.put(document, inline);
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Failed to add inline inlay", e);
         }
 
         int lineCount = suggestion.getLineCount();

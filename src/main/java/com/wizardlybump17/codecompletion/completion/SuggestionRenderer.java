@@ -14,12 +14,10 @@ import java.awt.geom.Rectangle2D;
 
 public final class SuggestionRenderer implements EditorCustomElementRenderer {
 
-    private static final int PADDING = 6;
     private static final float MUTED_RATIO = 0.55f;
 
     private final Suggestion suggestion;
     private Font baseFont;
-    private Font italicFont;
     private FontMetrics fontMetrics;
 
     public SuggestionRenderer(@NotNull Suggestion suggestion) {
@@ -30,7 +28,7 @@ public final class SuggestionRenderer implements EditorCustomElementRenderer {
     public int calcWidthInPixels(@NotNull Inlay inlay) {
         String[] lines = suggestion.getLines();
         if (lines.length == 0) {
-            return 0;
+            return 1;
         }
 
         FontMetrics metrics = metrics(inlay.getEditor());
@@ -38,7 +36,7 @@ public final class SuggestionRenderer implements EditorCustomElementRenderer {
         for (String line : lines) {
             width = Math.max(width, metrics.stringWidth(line));
         }
-        return width + PADDING * 2;
+        return Math.max(1, width);
     }
 
     @Override
@@ -50,34 +48,28 @@ public final class SuggestionRenderer implements EditorCustomElementRenderer {
 
         Editor editor = inlay.getEditor();
         FontMetrics metrics = metrics(editor);
-        graphics.setFont(font(editor));
+        graphics.setFont(metrics.getFont());
         graphics.setColor(mutedColor(editor));
 
-        int x = (int) bounds.getX() + PADDING;
-        int y = (int) bounds.getY() + metrics.getAscent();
+        int lineHeight = editor.getLineHeight();
+        int x = (int) bounds.getX();
+        int y = (int) bounds.getY() + (lineHeight + metrics.getAscent() - metrics.getDescent()) / 2 + 1;
         for (String line : lines) {
             if (!line.isEmpty()) {
                 graphics.drawString(line, x, y);
             }
-            y += metrics.getHeight();
+            y += lineHeight;
         }
     }
 
     @NotNull
     private FontMetrics metrics(@NotNull Editor editor) {
         Font current = editor.getContentComponent().getFont();
-        if (fontMetrics == null || baseFont != current) {
+        if (fontMetrics == null || !current.equals(baseFont)) {
             baseFont = current;
-            italicFont = current.deriveFont(current.getStyle() | Font.ITALIC);
-            fontMetrics = editor.getContentComponent().getFontMetrics(italicFont);
+            fontMetrics = editor.getContentComponent().getFontMetrics(current);
         }
         return fontMetrics;
-    }
-
-    @NotNull
-    private Font font(@NotNull Editor editor) {
-        metrics(editor);
-        return italicFont;
     }
 
     @NotNull
