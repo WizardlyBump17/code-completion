@@ -3,6 +3,7 @@ package com.wizardlybump17.codecompletion.completion;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorCustomElementRenderer;
 import com.intellij.openapi.editor.Inlay;
+import com.intellij.openapi.editor.colors.EditorFontType;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import org.jetbrains.annotations.NotNull;
 
@@ -32,11 +33,7 @@ public final class SuggestionRenderer implements EditorCustomElementRenderer {
         }
 
         FontMetrics metrics = metrics(inlay.getEditor());
-        int width = 0;
-        for (String line : lines) {
-            width = Math.max(width, metrics.stringWidth(line));
-        }
-        return Math.max(1, width);
+        return Math.max(1, metrics.stringWidth(lines[0]));
     }
 
     @Override
@@ -53,19 +50,22 @@ public final class SuggestionRenderer implements EditorCustomElementRenderer {
 
         int lineHeight = editor.getLineHeight();
         int textHeight = metrics.getAscent() + metrics.getDescent();
+        int continuationX = -editor.getScrollingModel().getHorizontalScrollOffset();
         int x = (int) bounds.getX();
-        int y = (int) bounds.getY() + (lineHeight - textHeight) / 2 + metrics.getAscent() + 1;
-        for (String line : lines) {
-            if (!line.isEmpty()) {
-                graphics.drawString(line, x, y);
+        int halfLeading = Math.round((lineHeight - textHeight) / 2f);
+        int y = (int) bounds.getY() + halfLeading + metrics.getAscent();
+        for (int i = 0; i < lines.length; i++) {
+            if (!lines[i].isEmpty()) {
+                graphics.drawString(lines[i], x, y);
             }
+            x = continuationX;
             y += lineHeight;
         }
     }
 
     @NotNull
     private FontMetrics metrics(@NotNull Editor editor) {
-        Font current = editor.getContentComponent().getFont();
+        Font current = editor.getColorsScheme().getFont(EditorFontType.PLAIN);
         if (fontMetrics == null || !current.equals(baseFont)) {
             baseFont = current;
             fontMetrics = editor.getContentComponent().getFontMetrics(current);
