@@ -52,8 +52,9 @@ public final class SuggestionRenderer implements EditorCustomElementRenderer {
         graphics.setColor(mutedColor(editor));
 
         int lineHeight = editor.getLineHeight();
+        int textHeight = metrics.getAscent() + metrics.getDescent();
         int x = (int) bounds.getX();
-        int y = (int) bounds.getY() + (lineHeight + metrics.getAscent() - metrics.getDescent()) / 2 + 1;
+        int y = (int) bounds.getY() + (lineHeight - textHeight) / 2 + metrics.getAscent() + 1;
         for (String line : lines) {
             if (!line.isEmpty()) {
                 graphics.drawString(line, x, y);
