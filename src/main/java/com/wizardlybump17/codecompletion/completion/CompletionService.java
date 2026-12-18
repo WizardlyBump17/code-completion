@@ -70,12 +70,40 @@ public final class CompletionService {
         }
 
         int count = Math.max(1, settings.getChoiceCount());
-        return postAsync(endpoint, settings, prompt, count, isCancelled, tracker)
-                .thenCompose(choices -> {
-                    if (choices.isEmpty() && count > 1 && !isCancelled.getAsBoolean()) {
+        return collectUntilFull(new ArrayList<>(), count, endpoint, settings, prompt, isCancelled, tracker);
+    }
+
+    /**
+     * Keeps requesting completions until {@code count} choices have been collected, the request is
+     * cancelled, or a request stops producing new choices.
+     */
+    @NotNull
+    private CompletableFuture<List<String>> collectUntilFull(@NotNull List<String> collected,
+                                                             int count,
+                                                             @NotNull String endpoint,
+                                                             @NotNull CodeCompletionSettings settings,
+                                                             @NotNull String prompt,
+                                                             @NotNull BooleanSupplier isCancelled,
+                                                             @NotNull Consumer<CompletableFuture<?>> tracker) {
+        if (collected.size() >= count || isCancelled.getAsBoolean()) {
+            return CompletableFuture.completedFuture(collected);
+        }
+
+        int remaining = count - collected.size();
+        int before = collected.size();
+        return postAsync(endpoint, settings, prompt, remaining, isCancelled, tracker)
+                .thenCompose(batch -> {
+                    if (batch.isEmpty() && remaining > 1 && !isCancelled.getAsBoolean()) {
                         return postAsync(endpoint, settings, prompt, 1, isCancelled, tracker);
                     }
-                    return CompletableFuture.completedFuture(choices);
+                    return CompletableFuture.completedFuture(batch);
+                })
+                .thenCompose(batch -> {
+                    collected.addAll(batch);
+                    if (collected.size() >= count || collected.size() == before || isCancelled.getAsBoolean()) {
+                        return CompletableFuture.completedFuture(collected);
+                    }
+                    return collectUntilFull(collected, count, endpoint, settings, prompt, isCancelled, tracker);
                 });
     }
 
