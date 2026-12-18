@@ -22,6 +22,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 @Service(Service.Level.APP)
 public final class CompletionService {
@@ -36,14 +41,24 @@ public final class CompletionService {
         return ApplicationManager.getApplication().getService(CompletionService.class);
     }
 
+    /**
+     * Fetches completions asynchronously so the caller can cancel the underlying HTTP request.
+     *
+     * @param editor       the editor to build the prompt from
+     * @param isCancelled  consulted before every HTTP attempt; when it returns {@code true} no
+     *                     further request is issued and an empty result is produced
+     * @param tracker      invoked with each raw HTTP future right before it is sent, so the caller
+     *                     can keep a reference and cancel it
+     */
     @NotNull
-    public List<String> fetchCompletions(@NotNull Editor editor) {
+    public CompletableFuture<List<String>> fetchCompletionsAsync(@NotNull Editor editor,
+                                                                 @NotNull BooleanSupplier isCancelled,
+                                                                 @NotNull Consumer<CompletableFuture<?>> tracker) {
         CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
         String endpoint = settings.getEndpoint();
         if (endpoint.isBlank()) {
-            return List.of();
+            return CompletableFuture.completedFuture(List.of());
         }
-        LOGGER.info("Fetching completions from " + endpoint);
 
         String prompt;
         try {
@@ -51,19 +66,30 @@ public final class CompletionService {
             prompt = ReadAction.nonBlocking(promptTask).executeSynchronously();
         } catch (Exception e) {
             LOGGER.warn("Failed to build completion prompt", e);
-            return List.of();
+            return CompletableFuture.completedFuture(List.of());
         }
 
         int count = Math.max(1, settings.getChoiceCount());
-        List<String> choices = post(endpoint, settings, prompt, count);
-        if (choices.isEmpty() && count > 1) {
-            choices = post(endpoint, settings, prompt, 1);
-        }
-        return choices;
+        return postAsync(endpoint, settings, prompt, count, isCancelled, tracker)
+                .thenCompose(choices -> {
+                    if (choices.isEmpty() && count > 1 && !isCancelled.getAsBoolean()) {
+                        return postAsync(endpoint, settings, prompt, 1, isCancelled, tracker);
+                    }
+                    return CompletableFuture.completedFuture(choices);
+                });
     }
 
     @NotNull
-    private List<String> post(String endpoint, CodeCompletionSettings settings, String prompt, int count) {
+    private CompletableFuture<List<String>> postAsync(String endpoint,
+                                                      CodeCompletionSettings settings,
+                                                      String prompt,
+                                                      int count,
+                                                      @NotNull BooleanSupplier isCancelled,
+                                                      @NotNull Consumer<CompletableFuture<?>> tracker) {
+        if (isCancelled.getAsBoolean()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+
         try {
             JsonObject body = new JsonObject();
             body.addProperty("model", settings.getModel());
@@ -80,16 +106,34 @@ public final class CompletionService {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                     .build();
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) {
-                LOGGER.warn("Completion endpoint returned " + response.statusCode() + ": " + response.body());
-                return List.of();
-            }
-            return extractChoices(response.body());
+            CompletableFuture<HttpResponse<String>> raw =
+                    httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            tracker.accept(raw);
+
+            return raw.handle((response, error) -> {
+                if (error != null) {
+                    if (!isCancellation(error)) {
+                        LOGGER.warn("Failed to fetch completions from " + endpoint, error);
+                    }
+                    return List.<String>of();
+                }
+                if (response.statusCode() / 100 != 2) {
+                    LOGGER.warn("Completion endpoint returned " + response.statusCode() + ": " + response.body());
+                    return List.<String>of();
+                }
+                return extractChoices(response.body());
+            });
         } catch (Exception e) {
             LOGGER.warn("Failed to fetch completions from " + endpoint, e);
-            return List.of();
+            return CompletableFuture.completedFuture(List.of());
         }
+    }
+
+    private static boolean isCancellation(@NotNull Throwable error) {
+        Throwable cause = error instanceof CompletionException && error.getCause() != null
+                ? error.getCause()
+                : error;
+        return cause instanceof CancellationException;
     }
 
     @Nullable

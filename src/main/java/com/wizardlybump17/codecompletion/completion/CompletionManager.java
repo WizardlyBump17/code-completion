@@ -22,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -29,6 +30,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Service(Service.Level.APP)
 public final class CompletionManager implements Disposable {
@@ -43,6 +45,7 @@ public final class CompletionManager implements Disposable {
     });
     private final Map<Document, Editor> editorsByDocument = new ConcurrentHashMap<>();
     private final Map<Document, ScheduledFuture<?>> pendingByDocument = new ConcurrentHashMap<>();
+    private final Map<Document, CompletableFuture<?>> inFlightByDocument = new ConcurrentHashMap<>();
     private final Map<Document, Suggestion> suggestions = new ConcurrentHashMap<>();
     private final Map<Document, Inlay<?>> inlays = new ConcurrentHashMap<>();
     private final Map<Document, Inlay<?>> spacers = new ConcurrentHashMap<>();
@@ -92,6 +95,7 @@ public final class CompletionManager implements Disposable {
         }
 
         clearSuggestion(document);
+        cancelInFlight(document);
 
         CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
         if (!settings.isAutoCompleteEnabled()) {
@@ -103,11 +107,13 @@ public final class CompletionManager implements Disposable {
             return;
         }
 
+        int caretOffset = editor.getCaretModel().getPrimaryCaret().getOffset();
         long delay = settings.getAutoCompleteDelayMillis();
         cancelPending(document);
         ScheduledFuture<?> future = scheduler.schedule(() -> {
             pendingByDocument.remove(document);
-            if (!editor.isDisposed()) {
+            if (!editor.isDisposed()
+                    && editor.getCaretModel().getPrimaryCaret().getOffset() == caretOffset) {
                 dispatch(editor);
             }
         }, delay, TimeUnit.MILLISECONDS);
@@ -120,12 +126,11 @@ public final class CompletionManager implements Disposable {
         }
 
         Document document = editor.getDocument();
-        Suggestion suggestion = suggestions.get(document);
-        if (suggestion == null) {
-            return;
-        }
+        cancelInFlight(document);
 
-        if (editor.getCaretModel().getPrimaryCaret().getOffset() != suggestion.getOffset()) {
+        Suggestion suggestion = suggestions.get(document);
+        if (suggestion != null
+                && editor.getCaretModel().getPrimaryCaret().getOffset() != suggestion.getOffset()) {
             clearSuggestion(document);
         }
     }
@@ -204,19 +209,33 @@ public final class CompletionManager implements Disposable {
     private void startRequest(Editor editor) {
         Document document = editor.getDocument();
         int offset = editor.getCaretModel().getPrimaryCaret().getOffset();
+        cancelInFlight(document);
         long requestId = nextRequestId(document);
         LOGGER.info("Starting completion request at offset " + offset);
 
+        AtomicReference<CompletableFuture<?>> lastRaw = new AtomicReference<>();
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
-            List<String> choices = CompletionService.getInstance().fetchCompletions(editor);
-            LOGGER.info("Completion request finished with " + choices.size() + " choices");
-            if (choices.isEmpty()) {
-                return;
-            }
-            ApplicationManager.getApplication().invokeLater(() -> {
-                if (!editor.isDisposed() && isCurrentRequest(document, requestId)) {
-                    showSuggestion(editor, choices, offset);
+            CompletableFuture<List<String>> future = CompletionService.getInstance()
+                    .fetchCompletionsAsync(editor,
+                            () -> !isCurrentRequest(document, requestId),
+                            raw -> {
+                                lastRaw.set(raw);
+                                inFlightByDocument.put(document, raw);
+                            });
+            future.whenComplete((choices, error) -> {
+                CompletableFuture<?> raw = lastRaw.get();
+                if (raw != null) {
+                    inFlightByDocument.remove(document, raw);
                 }
+                if (error != null || choices == null || choices.isEmpty()) {
+                    return;
+                }
+                LOGGER.info("Completion request finished with " + choices.size() + " choices");
+                ApplicationManager.getApplication().invokeLater(() -> {
+                    if (!editor.isDisposed() && isCurrentRequest(document, requestId)) {
+                        showSuggestion(editor, choices, offset);
+                    }
+                });
             });
         });
     }
@@ -291,9 +310,18 @@ public final class CompletionManager implements Disposable {
         }
     }
 
+    private void cancelInFlight(Document document) {
+        CompletableFuture<?> future = inFlightByDocument.remove(document);
+        if (future != null) {
+            future.cancel(true);
+            requestIds.computeIfAbsent(document, key -> new AtomicLong()).incrementAndGet();
+        }
+    }
+
     private void forget(Document document) {
         editorsByDocument.remove(document);
         cancelPending(document);
+        cancelInFlight(document);
         clearSuggestion(document);
         requestIds.remove(document);
         selfEditing.remove(document);
@@ -305,6 +333,10 @@ public final class CompletionManager implements Disposable {
             future.cancel(false);
         }
         pendingByDocument.clear();
+        for (CompletableFuture<?> future : inFlightByDocument.values()) {
+            future.cancel(true);
+        }
+        inFlightByDocument.clear();
         editorsByDocument.clear();
         suggestions.clear();
         for (Inlay<?> inlay : inlays.values()) {
