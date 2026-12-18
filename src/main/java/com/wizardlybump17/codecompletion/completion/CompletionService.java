@@ -138,12 +138,17 @@ public final class CompletionService {
             addIfPresent(body, "presence_penalty", settings.getPresencePenalty());
             addIfPresent(body, "frequency_penalty", settings.getFrequencyPenalty());
 
+            String requestBody = body.toString();
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint.trim()))
                     .header("Content-Type", "application/json")
                     .timeout(Duration.ofSeconds(60))
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                     .build();
+
+            LOGGER.debug("Completion HTTP request: " + request.method() + " " + request.uri()
+                    + "\nHeaders: " + request.headers().map()
+                    + "\nBody: " + requestBody);
 
             CompletableFuture<HttpResponse<String>> raw =
                     httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString());
