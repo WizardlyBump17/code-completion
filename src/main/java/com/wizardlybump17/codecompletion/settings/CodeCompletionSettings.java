@@ -25,14 +25,27 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
     public static class State extends BaseState {
         public String endpoint = DEFAULT_ENDPOINT;
         public String model = DEFAULT_MODEL;
+
         public int prefixLines = DEFAULT_PREFIX_LINES;
         public int suffixLines = DEFAULT_SUFFIX_LINES;
+
         public int maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS;
         public int choiceCount = DEFAULT_CHOICE_COUNT;
+
         public String promptTemplate = DEFAULT_PROMPT_TEMPLATE;
+
         public boolean autoCompleteEnabled = true;
         public long autoCompleteDelayMillis = 500;
+
         public boolean mergeSuggestions = DEFAULT_MERGE_SUGGESTIONS;
+
+        /** Sampling parameters; {@code null} means the parameter is left out of the request. */
+        public Double temperature = null;
+        public Double topP = null;
+        public Integer topK = null;
+        public Double repetitionPenalty = null;
+        public Double presencePenalty = null;
+        public Double frequencyPenalty = null;
     }
 
     private State state = new State();
@@ -129,5 +142,53 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
 
     public void setMergeSuggestionsEnabled(boolean mergeSuggestions) {
         state.mergeSuggestions = mergeSuggestions;
+    }
+
+    public @Nullable Double getTemperature() {
+        return state.temperature;
+    }
+
+    public void setTemperature(@Nullable Double temperature) {
+        state.temperature = temperature;
+    }
+
+    public @Nullable Double getTopP() {
+        return state.topP;
+    }
+
+    public void setTopP(@Nullable Double topP) {
+        state.topP = topP;
+    }
+
+    public @Nullable Integer getTopK() {
+        return state.topK;
+    }
+
+    public void setTopK(@Nullable Integer topK) {
+        state.topK = topK;
+    }
+
+    public @Nullable Double getRepetitionPenalty() {
+        return state.repetitionPenalty;
+    }
+
+    public void setRepetitionPenalty(@Nullable Double repetitionPenalty) {
+        state.repetitionPenalty = repetitionPenalty;
+    }
+
+    public @Nullable Double getPresencePenalty() {
+        return state.presencePenalty;
+    }
+
+    public void setPresencePenalty(@Nullable Double presencePenalty) {
+        state.presencePenalty = presencePenalty;
+    }
+
+    public @Nullable Double getFrequencyPenalty() {
+        return state.frequencyPenalty;
+    }
+
+    public void setFrequencyPenalty(@Nullable Double frequencyPenalty) {
+        state.frequencyPenalty = frequencyPenalty;
     }
 }

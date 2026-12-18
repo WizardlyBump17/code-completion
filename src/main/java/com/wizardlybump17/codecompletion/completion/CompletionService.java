@@ -121,11 +121,20 @@ public final class CompletionService {
         try {
             JsonObject body = new JsonObject();
             body.addProperty("model", settings.getModel());
+
             body.addProperty("max_tokens", settings.getMaxOutputTokens());
+
             body.addProperty("prompt", prompt);
             if (count > 1) {
                 body.addProperty("n", count);
             }
+
+            addIfPresent(body, "temperature", settings.getTemperature());
+            addIfPresent(body, "top_p", settings.getTopP());
+            addIfPresent(body, "top_k", settings.getTopK());
+            addIfPresent(body, "repetition_penalty", settings.getRepetitionPenalty());
+            addIfPresent(body, "presence_penalty", settings.getPresencePenalty());
+            addIfPresent(body, "frequency_penalty", settings.getFrequencyPenalty());
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint.trim()))
@@ -154,6 +163,12 @@ public final class CompletionService {
         } catch (Exception e) {
             LOGGER.warn("Failed to fetch completions from " + endpoint, e);
             return CompletableFuture.completedFuture(List.of());
+        }
+    }
+
+    private static void addIfPresent(@NotNull JsonObject body, @NotNull String name, @Nullable Object value) {
+        if (value != null) {
+            body.addProperty(name, (Number) value);
         }
     }
 
