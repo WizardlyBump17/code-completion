@@ -148,6 +148,9 @@ public final class CompletionService {
         String prefix = takeTailLines(before, settings.getPrefixLines());
         String suffix = takeHeadLines(after, settings.getSuffixLines());
 
+        LOGGER.debug("Completion request prefix: " + prefix);
+        LOGGER.debug("Completion request suffix: " + suffix);
+
         return settings.getPromptTemplate()
                 .replace("{prefix}", prefix)
                 .replace("{suffix}", suffix);
@@ -203,6 +206,7 @@ public final class CompletionService {
                     }
                 }
             }
+            LOGGER.debug("Completion response choices (" + result.size() + "): " + result);
             return result;
         } catch (Exception e) {
             LOGGER.warn("Failed to parse completion response", e);
