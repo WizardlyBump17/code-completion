@@ -19,6 +19,7 @@ import com.intellij.openapi.editor.event.EditorFactoryListener;
 import com.wizardlybump17.codecompletion.settings.CodeCompletionSettings;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -247,11 +248,25 @@ public final class CompletionManager implements Disposable {
             return;
         }
 
+        boolean merge = CodeCompletionSettings.getInstance().isMergeSuggestionsEnabled();
+        String existing = document.getCharsSequence().subSequence(offset, document.getTextLength()).toString();
+        List<String> merged = new ArrayList<>(choices.size());
+        for (String choice : choices) {
+            String text = merge ? SuggestionMerger.merge(choice, existing) : choice;
+            if (!text.isBlank()) {
+                merged.add(text);
+            }
+        }
+        if (merged.isEmpty()) {
+            LOGGER.info("Skipping suggestion: fully merged into the existing code");
+            return;
+        }
+
         clearSuggestion(document);
-        Suggestion suggestion = new Suggestion(choices, offset);
+        Suggestion suggestion = new Suggestion(merged, offset);
         suggestions.put(document, suggestion);
         render(editor, suggestion);
-        LOGGER.info("Displayed suggestion with " + choices.size() + " choices, " + suggestion.getLineCount() + " lines");
+        LOGGER.info("Displayed suggestion with " + merged.size() + " choices, " + suggestion.getLineCount() + " lines");
     }
 
     private void render(Editor editor, Suggestion suggestion) {

@@ -28,6 +28,7 @@ public final class CodeCompletionConfigurable implements Configurable {
     private JBTextField choiceCountField;
     private JBTextField autoCompleteDelayField;
     private JBCheckBox autoCompleteCheckbox;
+    private JBCheckBox mergeSuggestionsCheckbox;
     private JBTextArea promptTemplateArea;
 
     @Override
@@ -45,6 +46,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         choiceCountField = new JBTextField();
         autoCompleteDelayField = new JBTextField();
         autoCompleteCheckbox = new JBCheckBox("Enable auto completion");
+        mergeSuggestionsCheckbox = new JBCheckBox("Merge suggestions with the existing code");
         promptTemplateArea = new JBTextArea(8, 40);
 
         JPanel panel = FormBuilder.createFormBuilder()
@@ -56,6 +58,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 .addLabeledComponent(new JBLabel("Completion choices:"), choiceCountField)
                 .addLabeledComponent(new JBLabel("Auto completion delay (ms):"), autoCompleteDelayField)
                 .addComponent(autoCompleteCheckbox)
+                .addComponent(mergeSuggestionsCheckbox)
                 .addLabeledComponent(new JBLabel("Prompt template:"), new JBScrollPane(promptTemplateArea))
                 .addComponent(new JBLabel("To change the completion shortcuts, open Settings | Keymap and search for \"Code Completion\"."))
                 .getPanel();
@@ -74,6 +77,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 || parseInt(choiceCountField.getText(), settings.getChoiceCount()) != settings.getChoiceCount()
                 || parseLong(autoCompleteDelayField.getText(), settings.getAutoCompleteDelayMillis()) != settings.getAutoCompleteDelayMillis()
                 || autoCompleteCheckbox.isSelected() != settings.isAutoCompleteEnabled()
+                || mergeSuggestionsCheckbox.isSelected() != settings.isMergeSuggestionsEnabled()
                 || !promptTemplateArea.getText().equals(settings.getPromptTemplate());
     }
 
@@ -87,6 +91,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         settings.setChoiceCount(Math.max(1, parseInt(choiceCountField.getText(), settings.getChoiceCount())));
         settings.setAutoCompleteDelayMillis(parseLong(autoCompleteDelayField.getText(), settings.getAutoCompleteDelayMillis()));
         settings.setAutoCompleteEnabled(autoCompleteCheckbox.isSelected());
+        settings.setMergeSuggestionsEnabled(mergeSuggestionsCheckbox.isSelected());
         settings.setPromptTemplate(promptTemplateArea.getText());
     }
 
@@ -100,6 +105,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         choiceCountField.setText(String.valueOf(settings.getChoiceCount()));
         autoCompleteDelayField.setText(String.valueOf(settings.getAutoCompleteDelayMillis()));
         autoCompleteCheckbox.setSelected(settings.isAutoCompleteEnabled());
+        mergeSuggestionsCheckbox.setSelected(settings.isMergeSuggestionsEnabled());
         promptTemplateArea.setText(settings.getPromptTemplate());
     }
 

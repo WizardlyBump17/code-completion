@@ -10,9 +10,7 @@ repositories {
     mavenCentral()
 
     intellijPlatform {
-        releases()
-        jetbrainsRuntime()
-        intellijDependencies()
+        defaultRepositories()
     }
 }
 

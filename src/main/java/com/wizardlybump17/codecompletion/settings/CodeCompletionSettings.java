@@ -20,6 +20,7 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
     public static final int DEFAULT_MAX_OUTPUT_TOKENS = 1024;
     public static final int DEFAULT_CHOICE_COUNT = 3;
     public static final String DEFAULT_PROMPT_TEMPLATE = "<|fim_prefix|>{prefix}<|fim_suffix|>{suffix}<|fim_middle|>";
+    public static final boolean DEFAULT_MERGE_SUGGESTIONS = true;
 
     public static class State extends BaseState {
         public String endpoint = DEFAULT_ENDPOINT;
@@ -31,6 +32,7 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
         public String promptTemplate = DEFAULT_PROMPT_TEMPLATE;
         public boolean autoCompleteEnabled = true;
         public long autoCompleteDelayMillis = 500;
+        public boolean mergeSuggestions = DEFAULT_MERGE_SUGGESTIONS;
     }
 
     private State state = new State();
@@ -119,5 +121,13 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
 
     public void setAutoCompleteDelayMillis(long autoCompleteDelayMillis) {
         state.autoCompleteDelayMillis = autoCompleteDelayMillis;
+    }
+
+    public boolean isMergeSuggestionsEnabled() {
+        return state.mergeSuggestions;
+    }
+
+    public void setMergeSuggestionsEnabled(boolean mergeSuggestions) {
+        state.mergeSuggestions = mergeSuggestions;
     }
 }
