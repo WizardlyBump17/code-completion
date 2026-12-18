@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @Service(Service.Level.APP)
 public final class CompletionManager implements Disposable {
 
-    private static final Logger LOGGER = Logger.getInstance("Code Completion");
+    private static final Logger LOGGER = Logger.getInstance(CompletionManager.class);
 
     private final AtomicBoolean started = new AtomicBoolean(false);
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {

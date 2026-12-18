@@ -16,7 +16,7 @@ import javax.swing.JPanel;
 
 public final class CodeCompletionConfigurable implements Configurable {
 
-    private static final Logger LOGGER = Logger.getInstance("Code Completion");
+    private static final Logger LOGGER = Logger.getInstance(CodeCompletionConfigurable.class);
 
     private final CodeCompletionSettings settings = CodeCompletionSettings.getInstance();
 

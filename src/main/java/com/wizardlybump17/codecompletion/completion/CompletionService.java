@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 @Service(Service.Level.APP)
 public final class CompletionService {
 
-    private static final Logger LOGGER = Logger.getInstance("Code Completion");
+    private static final Logger LOGGER = Logger.getInstance(CompletionService.class);
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(30))
