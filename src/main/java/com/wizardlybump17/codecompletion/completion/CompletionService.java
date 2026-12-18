@@ -63,23 +63,29 @@ public final class CompletionService {
         }
 
         String prompt;
+        String existing;
         try {
-            Callable<String> promptTask = () -> buildPrompt(editor, settings);
-            prompt = ReadAction.nonBlocking(promptTask).executeSynchronously();
+            prompt = ReadAction.nonBlocking(() -> buildPrompt(editor, settings)).executeSynchronously();
+            String textAfterCaret = ReadAction.nonBlocking(() -> existingFromCaret(editor)).executeSynchronously();
+            // with merging turned off the existing code is not compared against, so nothing merges away
+            existing = settings.isMergeSuggestionsEnabled() ? textAfterCaret : "";
         } catch (Exception e) {
             LOGGER.warn("Failed to build completion prompt", e);
             return CompletableFuture.completedFuture(List.of());
         }
 
         int count = Math.max(1, settings.getChoiceCount());
-        return collectUntilFull(new ArrayList<>(), count, 0, endpoint, settings, prompt, isCancelled, tracker);
+        int maxRequests = Math.max(1, settings.getMaxRequests());
+        return collectUntilFull(new ArrayList<>(), count, 0, maxRequests, existing, endpoint, settings, prompt, isCancelled, tracker);
     }
 
     /**
-     * Keeps requesting completions until {@code count} choices have been collected, the request is
-     * cancelled, or a request stops producing new choices. Every request after the first one shifts the
-     * sampling parameters by their configured step, so follow-ups explore a different part of the
-     * distribution.
+     * Keeps requesting completions until {@code count} distinct choices have been collected, the
+     * configured absolute maximum number of requests has been spent, the request is cancelled, or a
+     * request stops producing new choices. Choices that duplicate one already collected, or that merge
+     * away against the text already at the caret, are dropped and their slot refilled by another
+     * request. Every request after the first one shifts the sampling parameters by their configured
+     * step, so follow-ups explore a different part of the distribution.
      *
      * @param attempt zero-based index of the request about to be issued
      */
@@ -87,30 +93,38 @@ public final class CompletionService {
     private CompletableFuture<List<String>> collectUntilFull(@NotNull List<String> collected,
                                                              int count,
                                                              int attempt,
+                                                             int maxRequests,
+                                                             @NotNull String existing,
                                                              @NotNull String endpoint,
                                                              @NotNull CodeCompletionSettings settings,
                                                              @NotNull String prompt,
                                                              @NotNull BooleanSupplier isCancelled,
                                                              @NotNull Consumer<CompletableFuture<?>> tracker) {
-        if (collected.size() >= count || isCancelled.getAsBoolean()) {
+        if (collected.size() >= count || attempt >= maxRequests || isCancelled.getAsBoolean()) {
             return CompletableFuture.completedFuture(collected);
         }
 
         int remaining = count - collected.size();
-        int before = collected.size();
         return postAsync(endpoint, settings, prompt, remaining, attempt, isCancelled, tracker)
                 .thenCompose(batch -> {
-                    if (batch.isEmpty() && remaining > 1 && !isCancelled.getAsBoolean()) {
-                        return postAsync(endpoint, settings, prompt, 1, attempt + 1, isCancelled, tracker);
-                    }
-                    return CompletableFuture.completedFuture(batch);
-                })
-                .thenCompose(batch -> {
-                    collected.addAll(batch);
-                    if (collected.size() >= count || collected.size() == before || isCancelled.getAsBoolean()) {
+                    int added = ChoiceFilter.addNew(collected, batch, existing);
+                    if (collected.size() >= count || isCancelled.getAsBoolean() || attempt + 1 >= maxRequests) {
                         return CompletableFuture.completedFuture(collected);
                     }
-                    return collectUntilFull(collected, count, attempt + 1, endpoint, settings, prompt, isCancelled, tracker);
+                    if (added == 0 && remaining > 1) {
+                        // the server may refuse n > 1, so ask for a single choice instead
+                        return postAsync(endpoint, settings, prompt, 1, attempt + 1, isCancelled, tracker)
+                                .thenCompose(single -> {
+                                    if (ChoiceFilter.addNew(collected, single, existing) == 0
+                                            || collected.size() >= count
+                                            || isCancelled.getAsBoolean()
+                                            || attempt + 2 >= maxRequests) {
+                                        return CompletableFuture.completedFuture(collected);
+                                    }
+                                    return collectUntilFull(collected, count, attempt + 2, maxRequests, existing, endpoint, settings, prompt, isCancelled, tracker);
+                                });
+                    }
+                    return collectUntilFull(collected, count, attempt + 1, maxRequests, existing, endpoint, settings, prompt, isCancelled, tracker);
                 });
     }
 
@@ -223,6 +237,15 @@ public final class CompletionService {
     private static String filePath(@NotNull Editor editor) {
         VirtualFile file = FileDocumentManager.getInstance().getFile(editor.getDocument());
         return file == null ? "" : file.getPath();
+    }
+
+    /** The text already present from the caret to the end of the document. */
+    @NotNull
+    private static String existingFromCaret(@NotNull Editor editor) {
+        Document document = editor.getDocument();
+        int length = document.getTextLength();
+        int offset = Math.min(editor.getCaretModel().getPrimaryCaret().getOffset(), length);
+        return document.getCharsSequence().subSequence(offset, length).toString();
     }
 
     private static String takeTailLines(String text, int lines) {

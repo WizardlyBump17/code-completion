@@ -29,6 +29,7 @@ public final class CodeCompletionConfigurable implements Configurable {
 
     private JBTextField maxOutputTokensField;
     private JBTextField choiceCountField;
+    private JBTextField maxRequestsField;
 
     private JBCheckBox autoCompleteCheckbox;
     private JBTextField autoCompleteDelayField;
@@ -66,6 +67,7 @@ public final class CodeCompletionConfigurable implements Configurable {
 
         maxOutputTokensField = new JBTextField();
         choiceCountField = new JBTextField();
+        maxRequestsField = new JBTextField();
 
         autoCompleteCheckbox = new JBCheckBox("Enable auto completion");
         autoCompleteDelayField = new JBTextField();
@@ -95,6 +97,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 .addLabeledComponent(new JBLabel("Suffix lines:"), suffixLinesField)
                 .addLabeledComponent(new JBLabel("Max output tokens:"), maxOutputTokensField)
                 .addLabeledComponent(new JBLabel("Completion choices:"), choiceCountField)
+                .addLabeledComponent(new JBLabel("Max requests:"), maxRequestsField)
                 .addLabeledComponent(new JBLabel("Temperature:"), temperatureField)
                 .addLabeledComponent(new JBLabel("Top-p:"), topPField)
                 .addLabeledComponent(new JBLabel("Top-k:"), topKField)
@@ -114,6 +117,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 .addComponent(new JBLabel("Prompt template placeholders: {prefix}, {suffix}, {file} (the full path of the file being edited)."))
                 .addComponent(new JBLabel("Leave a sampling field empty to let the server pick its own value."))
                 .addComponent(new JBLabel("A step is added to its parameter for every request after the first one, so a temperature of 0.7 with a step of 0.1 sends 0.7, then 0.8, then 0.9. Steps only apply to parameters that are set."))
+                .addComponent(new JBLabel("Max requests caps how many requests a single completion may issue; choices that duplicate one already collected, or that add nothing to the existing code while merging is enabled, are dropped and their slot refilled by another request."))
                 .addComponent(new JBLabel("To change the completion shortcuts, open Settings | Keymap and search for \"Code Completion\"."))
                 .getPanel();
 
@@ -129,6 +133,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 || !suffixLinesField.getText().trim().equals(String.valueOf(settings.getSuffixLines()))
                 || !maxOutputTokensField.getText().trim().equals(String.valueOf(settings.getMaxOutputTokens()))
                 || !choiceCountField.getText().trim().equals(String.valueOf(settings.getChoiceCount()))
+                || !maxRequestsField.getText().trim().equals(String.valueOf(settings.getMaxRequests()))
                 || !temperatureField.getText().trim().equals(Objects.toString(settings.getTemperature(), ""))
                 || !topPField.getText().trim().equals(Objects.toString(settings.getTopP(), ""))
                 || !topKField.getText().trim().equals(Objects.toString(settings.getTopK(), ""))
@@ -158,6 +163,7 @@ public final class CodeCompletionConfigurable implements Configurable {
 
             settings.setMaxOutputTokens(Integer.parseInt(maxOutputTokensField.getText().trim()));
             settings.setChoiceCount(Math.max(1, Integer.parseInt(choiceCountField.getText().trim())));
+            settings.setMaxRequests(Math.max(1, Integer.parseInt(maxRequestsField.getText().trim())));
 
             settings.setTemperature(temperatureField.getText().isBlank() ? null : Double.parseDouble(temperatureField.getText().trim()));
             settings.setTopP(topPField.getText().isBlank() ? null : Double.parseDouble(topPField.getText().trim()));
@@ -193,6 +199,7 @@ public final class CodeCompletionConfigurable implements Configurable {
         suffixLinesField.setText(String.valueOf(settings.getSuffixLines()));
         maxOutputTokensField.setText(String.valueOf(settings.getMaxOutputTokens()));
         choiceCountField.setText(String.valueOf(settings.getChoiceCount()));
+        maxRequestsField.setText(String.valueOf(settings.getMaxRequests()));
 
         temperatureField.setText(Objects.toString(settings.getTemperature(), ""));
         topPField.setText(Objects.toString(settings.getTopP(), ""));

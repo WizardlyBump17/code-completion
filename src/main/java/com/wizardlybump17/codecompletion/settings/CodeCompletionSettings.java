@@ -19,6 +19,7 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
     public static final int DEFAULT_SUFFIX_LINES = 100;
     public static final int DEFAULT_MAX_OUTPUT_TOKENS = 1024;
     public static final int DEFAULT_CHOICE_COUNT = 3;
+    public static final int DEFAULT_MAX_REQUESTS = 10;
     public static final String DEFAULT_PROMPT_TEMPLATE = "<|fim_prefix|>{prefix}<|fim_suffix|>{suffix}<|fim_middle|>";
     public static final boolean DEFAULT_MERGE_SUGGESTIONS = true;
 
@@ -31,6 +32,7 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
 
         public int maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS;
         public int choiceCount = DEFAULT_CHOICE_COUNT;
+        public int maxRequests = DEFAULT_MAX_REQUESTS;
 
         public String promptTemplate = DEFAULT_PROMPT_TEMPLATE;
 
@@ -118,6 +120,14 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
 
     public void setChoiceCount(int choiceCount) {
         state.choiceCount = choiceCount;
+    }
+
+    public int getMaxRequests() {
+        return state.maxRequests;
+    }
+
+    public void setMaxRequests(int maxRequests) {
+        state.maxRequests = maxRequests;
     }
 
     public String getPromptTemplate() {
