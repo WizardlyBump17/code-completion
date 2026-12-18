@@ -43,6 +43,9 @@ public final class CompletionActionPromoter implements ActionPromoter {
         if (action instanceof CycleCompletionAction) {
             return manager.hasAlternatives(editor);
         }
+        if (action instanceof DismissCompletionAction) {
+            return manager.hasSuggestion(editor);
+        }
         return false;
     }
 }

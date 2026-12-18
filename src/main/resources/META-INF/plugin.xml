@@ -40,6 +40,7 @@
                 text="Dismiss Code Completion"
                 description="Hide the suggested completion">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="ESCAPE"/>
         </action>
         <action id="CodeCompletion.Next"
                 class="com.wizardlybump17.codecompletion.actions.NextCompletionChoiceAction"
