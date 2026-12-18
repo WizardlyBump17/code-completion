@@ -57,4 +57,8 @@ tasks {
         sinceBuild.set("261")
         untilBuild.set("261.*")
     }
+
+    runIde {
+        jvmArgs("-Didea.log.debug.categories=#com.wizardlybump17.codecompletion")
+    }
 }

@@ -21,7 +21,7 @@ An IntelliJ IDEA plugin providing LLM-based code completion backed by an OpenAI-
 
 | File | Description |
 | --- | --- |
-| `build.gradle.kts` | Build script: applies the `java` and IntelliJ Platform Gradle Plugin, declares the IDEA dependency, Java 25 toolchain, sources jar, UTF-8 encoding, JUnit tests, plugin verification against recommended IDEs, and `sinceBuild`/`untilBuild`. |
+| `build.gradle.kts` | Build script: applies the `java` and IntelliJ Platform Gradle Plugin, declares the IDEA dependency, Java 25 toolchain, sources jar, UTF-8 encoding, JUnit tests, plugin verification against recommended IDEs, `sinceBuild`/`untilBuild`, and configures `runIde` to launch the sandbox IDE with `-Didea.log.level=DEBUG` so all `LOGGER.debug()` messages land in the sandbox IDE's `idea.log`. |
 | `settings.gradle.kts` | Gradle settings: names the root project `code-completion` and configures the plugin repositories. |
 | `gradle/libs.versions.toml` | Version catalog pinning IntelliJ IDEA 2026.1.4, IntelliJ Platform Gradle Plugin 2.20.1, and JUnit 6.1.3. |
 | `gradle/wrapper/gradle-wrapper.properties` | Wrapper config pointing at Gradle 9.9.4. |
