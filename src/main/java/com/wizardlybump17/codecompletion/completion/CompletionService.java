@@ -10,6 +10,8 @@ import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.wizardlybump17.codecompletion.settings.CodeCompletionSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -196,7 +198,14 @@ public final class CompletionService {
 
         return settings.getPromptTemplate()
                 .replace("{prefix}", prefix)
-                .replace("{suffix}", suffix);
+                .replace("{suffix}", suffix)
+                .replace("{file}", filePath(editor));
+    }
+
+    @NotNull
+    private static String filePath(@NotNull Editor editor) {
+        VirtualFile file = FileDocumentManager.getInstance().getFile(editor.getDocument());
+        return file == null ? "" : file.getPath();
     }
 
     private static String takeTailLines(String text, int lines) {

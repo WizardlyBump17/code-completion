@@ -91,6 +91,7 @@ public final class CodeCompletionConfigurable implements Configurable {
                 .addComponent(autoCompleteCheckbox)
                 .addComponent(mergeSuggestionsCheckbox)
                 .addLabeledComponent(new JBLabel("Prompt template:"), new JBScrollPane(promptTemplateArea))
+                .addComponent(new JBLabel("Prompt template placeholders: {prefix}, {suffix}, {file} (the full path of the file being edited)."))
                 .addComponent(new JBLabel("Leave a sampling field empty to let the server pick its own value."))
                 .addComponent(new JBLabel("To change the completion shortcuts, open Settings | Keymap and search for \"Code Completion\"."))
                 .getPanel();
