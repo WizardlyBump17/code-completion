@@ -72,16 +72,21 @@ public final class CompletionService {
         }
 
         int count = Math.max(1, settings.getChoiceCount());
-        return collectUntilFull(new ArrayList<>(), count, endpoint, settings, prompt, isCancelled, tracker);
+        return collectUntilFull(new ArrayList<>(), count, 0, endpoint, settings, prompt, isCancelled, tracker);
     }
 
     /**
      * Keeps requesting completions until {@code count} choices have been collected, the request is
-     * cancelled, or a request stops producing new choices.
+     * cancelled, or a request stops producing new choices. Every request after the first one shifts the
+     * sampling parameters by their configured step, so follow-ups explore a different part of the
+     * distribution.
+     *
+     * @param attempt zero-based index of the request about to be issued
      */
     @NotNull
     private CompletableFuture<List<String>> collectUntilFull(@NotNull List<String> collected,
                                                              int count,
+                                                             int attempt,
                                                              @NotNull String endpoint,
                                                              @NotNull CodeCompletionSettings settings,
                                                              @NotNull String prompt,
@@ -93,10 +98,10 @@ public final class CompletionService {
 
         int remaining = count - collected.size();
         int before = collected.size();
-        return postAsync(endpoint, settings, prompt, remaining, isCancelled, tracker)
+        return postAsync(endpoint, settings, prompt, remaining, attempt, isCancelled, tracker)
                 .thenCompose(batch -> {
                     if (batch.isEmpty() && remaining > 1 && !isCancelled.getAsBoolean()) {
-                        return postAsync(endpoint, settings, prompt, 1, isCancelled, tracker);
+                        return postAsync(endpoint, settings, prompt, 1, attempt + 1, isCancelled, tracker);
                     }
                     return CompletableFuture.completedFuture(batch);
                 })
@@ -105,7 +110,7 @@ public final class CompletionService {
                     if (collected.size() >= count || collected.size() == before || isCancelled.getAsBoolean()) {
                         return CompletableFuture.completedFuture(collected);
                     }
-                    return collectUntilFull(collected, count, endpoint, settings, prompt, isCancelled, tracker);
+                    return collectUntilFull(collected, count, attempt + 1, endpoint, settings, prompt, isCancelled, tracker);
                 });
     }
 
@@ -114,6 +119,7 @@ public final class CompletionService {
                                                       CodeCompletionSettings settings,
                                                       String prompt,
                                                       int count,
+                                                      int attempt,
                                                       @NotNull BooleanSupplier isCancelled,
                                                       @NotNull Consumer<CompletableFuture<?>> tracker) {
         if (isCancelled.getAsBoolean()) {
@@ -131,12 +137,18 @@ public final class CompletionService {
                 body.addProperty("n", count);
             }
 
-            addIfPresent(body, "temperature", settings.getTemperature());
-            addIfPresent(body, "top_p", settings.getTopP());
-            addIfPresent(body, "top_k", settings.getTopK());
-            addIfPresent(body, "repetition_penalty", settings.getRepetitionPenalty());
-            addIfPresent(body, "presence_penalty", settings.getPresencePenalty());
-            addIfPresent(body, "frequency_penalty", settings.getFrequencyPenalty());
+            addIfPresent(body, "temperature",
+                    SamplingAdjustments.adjust(settings.getTemperature(), settings.getTemperatureStep(), attempt, 0.0, null));
+            addIfPresent(body, "top_p",
+                    SamplingAdjustments.adjust(settings.getTopP(), settings.getTopPStep(), attempt, 0.0, 1.0));
+            addIfPresent(body, "top_k",
+                    SamplingAdjustments.adjustInt(settings.getTopK(), settings.getTopKStep(), attempt, 1, null));
+            addIfPresent(body, "repetition_penalty",
+                    SamplingAdjustments.adjust(settings.getRepetitionPenalty(), settings.getRepetitionPenaltyStep(), attempt, null, null));
+            addIfPresent(body, "presence_penalty",
+                    SamplingAdjustments.adjust(settings.getPresencePenalty(), settings.getPresencePenaltyStep(), attempt, null, null));
+            addIfPresent(body, "frequency_penalty",
+                    SamplingAdjustments.adjust(settings.getFrequencyPenalty(), settings.getFrequencyPenaltyStep(), attempt, null, null));
 
             String requestBody = body.toString();
             HttpRequest request = HttpRequest.newBuilder()

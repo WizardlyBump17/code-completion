@@ -40,6 +40,13 @@ public final class CodeCompletionConfigurable implements Configurable {
     private JBTextField presencePenaltyField;
     private JBTextField frequencyPenaltyField;
 
+    private JBTextField temperatureStepField;
+    private JBTextField topPStepField;
+    private JBTextField topKStepField;
+    private JBTextField repetitionPenaltyStepField;
+    private JBTextField presencePenaltyStepField;
+    private JBTextField frequencyPenaltyStepField;
+
     private JBCheckBox mergeSuggestionsCheckbox;
 
     private JBTextArea promptTemplateArea;
@@ -70,6 +77,13 @@ public final class CodeCompletionConfigurable implements Configurable {
         presencePenaltyField = new JBTextField();
         frequencyPenaltyField = new JBTextField();
 
+        temperatureStepField = new JBTextField();
+        topPStepField = new JBTextField();
+        topKStepField = new JBTextField();
+        repetitionPenaltyStepField = new JBTextField();
+        presencePenaltyStepField = new JBTextField();
+        frequencyPenaltyStepField = new JBTextField();
+
         mergeSuggestionsCheckbox = new JBCheckBox("Merge suggestions with the existing code");
 
         promptTemplateArea = new JBTextArea(8, 40);
@@ -87,12 +101,19 @@ public final class CodeCompletionConfigurable implements Configurable {
                 .addLabeledComponent(new JBLabel("Repetition penalty:"), repetitionPenaltyField)
                 .addLabeledComponent(new JBLabel("Presence penalty:"), presencePenaltyField)
                 .addLabeledComponent(new JBLabel("Frequency penalty:"), frequencyPenaltyField)
+                .addLabeledComponent(new JBLabel("Temperature step:"), temperatureStepField)
+                .addLabeledComponent(new JBLabel("Top-p step:"), topPStepField)
+                .addLabeledComponent(new JBLabel("Top-k step:"), topKStepField)
+                .addLabeledComponent(new JBLabel("Repetition penalty step:"), repetitionPenaltyStepField)
+                .addLabeledComponent(new JBLabel("Presence penalty step:"), presencePenaltyStepField)
+                .addLabeledComponent(new JBLabel("Frequency penalty step:"), frequencyPenaltyStepField)
                 .addLabeledComponent(new JBLabel("Auto completion delay (ms):"), autoCompleteDelayField)
                 .addComponent(autoCompleteCheckbox)
                 .addComponent(mergeSuggestionsCheckbox)
                 .addLabeledComponent(new JBLabel("Prompt template:"), new JBScrollPane(promptTemplateArea))
                 .addComponent(new JBLabel("Prompt template placeholders: {prefix}, {suffix}, {file} (the full path of the file being edited)."))
                 .addComponent(new JBLabel("Leave a sampling field empty to let the server pick its own value."))
+                .addComponent(new JBLabel("A step is added to its parameter for every request after the first one, so a temperature of 0.7 with a step of 0.1 sends 0.7, then 0.8, then 0.9. Steps only apply to parameters that are set."))
                 .addComponent(new JBLabel("To change the completion shortcuts, open Settings | Keymap and search for \"Code Completion\"."))
                 .getPanel();
 
@@ -114,6 +135,12 @@ public final class CodeCompletionConfigurable implements Configurable {
                 || !repetitionPenaltyField.getText().trim().equals(Objects.toString(settings.getRepetitionPenalty(), ""))
                 || !presencePenaltyField.getText().trim().equals(Objects.toString(settings.getPresencePenalty(), ""))
                 || !frequencyPenaltyField.getText().trim().equals(Objects.toString(settings.getFrequencyPenalty(), ""))
+                || !temperatureStepField.getText().trim().equals(Objects.toString(settings.getTemperatureStep(), ""))
+                || !topPStepField.getText().trim().equals(Objects.toString(settings.getTopPStep(), ""))
+                || !topKStepField.getText().trim().equals(Objects.toString(settings.getTopKStep(), ""))
+                || !repetitionPenaltyStepField.getText().trim().equals(Objects.toString(settings.getRepetitionPenaltyStep(), ""))
+                || !presencePenaltyStepField.getText().trim().equals(Objects.toString(settings.getPresencePenaltyStep(), ""))
+                || !frequencyPenaltyStepField.getText().trim().equals(Objects.toString(settings.getFrequencyPenaltyStep(), ""))
                 || !autoCompleteDelayField.getText().trim().equals(String.valueOf(settings.getAutoCompleteDelayMillis()))
                 || autoCompleteCheckbox.isSelected() != settings.isAutoCompleteEnabled()
                 || mergeSuggestionsCheckbox.isSelected() != settings.isMergeSuggestionsEnabled()
@@ -138,6 +165,13 @@ public final class CodeCompletionConfigurable implements Configurable {
             settings.setRepetitionPenalty(repetitionPenaltyField.getText().isBlank() ? null : Double.parseDouble(repetitionPenaltyField.getText().trim()));
             settings.setPresencePenalty(presencePenaltyField.getText().isBlank() ? null : Double.parseDouble(presencePenaltyField.getText().trim()));
             settings.setFrequencyPenalty(frequencyPenaltyField.getText().isBlank() ? null : Double.parseDouble(frequencyPenaltyField.getText().trim()));
+
+            settings.setTemperatureStep(temperatureStepField.getText().isBlank() ? null : Double.parseDouble(temperatureStepField.getText().trim()));
+            settings.setTopPStep(topPStepField.getText().isBlank() ? null : Double.parseDouble(topPStepField.getText().trim()));
+            settings.setTopKStep(topKStepField.getText().isBlank() ? null : Integer.parseInt(topKStepField.getText().trim()));
+            settings.setRepetitionPenaltyStep(repetitionPenaltyStepField.getText().isBlank() ? null : Double.parseDouble(repetitionPenaltyStepField.getText().trim()));
+            settings.setPresencePenaltyStep(presencePenaltyStepField.getText().isBlank() ? null : Double.parseDouble(presencePenaltyStepField.getText().trim()));
+            settings.setFrequencyPenaltyStep(frequencyPenaltyStepField.getText().isBlank() ? null : Double.parseDouble(frequencyPenaltyStepField.getText().trim()));
 
             settings.setAutoCompleteDelayMillis(Long.parseLong(autoCompleteDelayField.getText().trim()));
             settings.setAutoCompleteEnabled(autoCompleteCheckbox.isSelected());
@@ -166,6 +200,13 @@ public final class CodeCompletionConfigurable implements Configurable {
         repetitionPenaltyField.setText(Objects.toString(settings.getRepetitionPenalty(), ""));
         presencePenaltyField.setText(Objects.toString(settings.getPresencePenalty(), ""));
         frequencyPenaltyField.setText(Objects.toString(settings.getFrequencyPenalty(), ""));
+
+        temperatureStepField.setText(Objects.toString(settings.getTemperatureStep(), ""));
+        topPStepField.setText(Objects.toString(settings.getTopPStep(), ""));
+        topKStepField.setText(Objects.toString(settings.getTopKStep(), ""));
+        repetitionPenaltyStepField.setText(Objects.toString(settings.getRepetitionPenaltyStep(), ""));
+        presencePenaltyStepField.setText(Objects.toString(settings.getPresencePenaltyStep(), ""));
+        frequencyPenaltyStepField.setText(Objects.toString(settings.getFrequencyPenaltyStep(), ""));
 
         autoCompleteDelayField.setText(String.valueOf(settings.getAutoCompleteDelayMillis()));
         autoCompleteCheckbox.setSelected(settings.isAutoCompleteEnabled());

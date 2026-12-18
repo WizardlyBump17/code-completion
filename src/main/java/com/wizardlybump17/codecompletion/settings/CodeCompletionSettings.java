@@ -46,6 +46,14 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
         public Double repetitionPenalty = null;
         public Double presencePenalty = null;
         public Double frequencyPenalty = null;
+
+        /** Per-request deltas added to the parameters above; {@code null} keeps the parameter fixed. */
+        public Double temperatureStep = null;
+        public Double topPStep = null;
+        public Integer topKStep = null;
+        public Double repetitionPenaltyStep = null;
+        public Double presencePenaltyStep = null;
+        public Double frequencyPenaltyStep = null;
     }
 
     private State state = new State();
@@ -190,5 +198,53 @@ public final class CodeCompletionSettings implements PersistentStateComponent<Co
 
     public void setFrequencyPenalty(@Nullable Double frequencyPenalty) {
         state.frequencyPenalty = frequencyPenalty;
+    }
+
+    public @Nullable Double getTemperatureStep() {
+        return state.temperatureStep;
+    }
+
+    public void setTemperatureStep(@Nullable Double temperatureStep) {
+        state.temperatureStep = temperatureStep;
+    }
+
+    public @Nullable Double getTopPStep() {
+        return state.topPStep;
+    }
+
+    public void setTopPStep(@Nullable Double topPStep) {
+        state.topPStep = topPStep;
+    }
+
+    public @Nullable Integer getTopKStep() {
+        return state.topKStep;
+    }
+
+    public void setTopKStep(@Nullable Integer topKStep) {
+        state.topKStep = topKStep;
+    }
+
+    public @Nullable Double getRepetitionPenaltyStep() {
+        return state.repetitionPenaltyStep;
+    }
+
+    public void setRepetitionPenaltyStep(@Nullable Double repetitionPenaltyStep) {
+        state.repetitionPenaltyStep = repetitionPenaltyStep;
+    }
+
+    public @Nullable Double getPresencePenaltyStep() {
+        return state.presencePenaltyStep;
+    }
+
+    public void setPresencePenaltyStep(@Nullable Double presencePenaltyStep) {
+        state.presencePenaltyStep = presencePenaltyStep;
+    }
+
+    public @Nullable Double getFrequencyPenaltyStep() {
+        return state.frequencyPenaltyStep;
+    }
+
+    public void setFrequencyPenaltyStep(@Nullable Double frequencyPenaltyStep) {
+        state.frequencyPenaltyStep = frequencyPenaltyStep;
     }
 }
