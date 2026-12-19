@@ -105,7 +105,10 @@ public final class CompletionService {
         }
 
         int remaining = count - collected.size();
-        return postAsync(endpoint, settings, prompt, remaining, attempt, isCancelled, tracker)
+        String reason = collected.isEmpty()
+                ? "no choices collected yet"
+                : "still need " + remaining + " more distinct choice(s)";
+        return postAsync(endpoint, settings, prompt, remaining, attempt, collected, maxRequests, reason, isCancelled, tracker)
                 .thenCompose(batch -> {
                     int added = ChoiceFilter.addNew(collected, batch, existing);
                     if (collected.size() >= count || isCancelled.getAsBoolean() || attempt + 1 >= maxRequests) {
@@ -113,7 +116,9 @@ public final class CompletionService {
                     }
                     if (added == 0 && remaining > 1) {
                         // the server may refuse n > 1, so ask for a single choice instead
-                        return postAsync(endpoint, settings, prompt, 1, attempt + 1, isCancelled, tracker)
+                        return postAsync(endpoint, settings, prompt, 1, attempt + 1, collected, maxRequests,
+                                "the previous request yielded no new choice, asking for a single choice instead",
+                                isCancelled, tracker)
                                 .thenCompose(single -> {
                                     if (ChoiceFilter.addNew(collected, single, existing) == 0
                                             || collected.size() >= count
@@ -134,11 +139,18 @@ public final class CompletionService {
                                                       String prompt,
                                                       int count,
                                                       int attempt,
+                                                      @NotNull List<String> collected,
+                                                      int maxRequests,
+                                                      @NotNull String reason,
                                                       @NotNull BooleanSupplier isCancelled,
                                                       @NotNull Consumer<CompletableFuture<?>> tracker) {
         if (isCancelled.getAsBoolean()) {
             return CompletableFuture.completedFuture(List.of());
         }
+
+        LOGGER.debug("Sending completion request #" + (attempt + 1) + " (attempt " + attempt + " of at most " + maxRequests + ")"
+                + "\nWhy: " + reason
+                + "\nAsking for " + count + " choice(s), collected so far (" + collected.size() + "): " + collected);
 
         try {
             JsonObject body = new JsonObject();
